@@ -1,6 +1,6 @@
 {
   "name": "smtp_ng",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "label": "SMTP (Next-Gen)",
   "description": "Send email via SMTP (stdlib smtplib, pydantic-validated, returns a structured result).",
   "publisher": "Community",
