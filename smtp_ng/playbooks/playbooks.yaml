@@ -1,0 +1,377 @@
+# Source of truth for the sample playbook collection shipped with the SMTP (Next-Gen) connector.
+# Build playbooks/playbooks.json from this file:
+#   fsrpb compile playbooks/playbooks.yaml -o playbooks/playbooks.json
+#
+# Every playbook is a use case: it checks something first, makes a decision on the result,
+# sends only when the check allows it, and ends with a plain-language summary in the "summary"
+# variable that an analyst can act on.
+#
+# Body text is sent through the connector's send_email operation as HTML (its body is a rich
+# text field), so write bodies with <p> and <br> tags. Recipients in the samples are test
+# addresses in the example.com domain. No playbook here probes the SMTP server: the connector
+# exposes no probe operation, and the code sandbox cannot open sockets.
+
+collection: Sample - SMTP (Next-Gen) - 1.0.3
+description: >-
+  Use-case playbooks for the SMTP (Next-Gen) connector. They send a notification and confirm the
+  server accepted it, validate a message before it is sent, and send one notice to a list of
+  recipients with a per-recipient result.
+visible: true
+
+playbooks:
+
+  # ---------------------------------------------------------------------------
+  # Notify
+  # ---------------------------------------------------------------------------
+
+  - name: "Notify: Send Email and Verify Result"
+    description: "Problem: an analyst needs to notify a person or a team of an incident update and must know the message was accepted, not just attempted. This playbook sends the email through the connector, reads the structured send result (status, message ID, accepted recipient count), and summarises it. The summary says what was accepted and by whom. It does not prove the mailbox received the message: that is checked in the mail server or the recipient's mailbox."
+    tag: "#SMTP"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Notify: Send Email and Verify Result"
+        requires_record: false
+        inputVariables:
+          - {name: to, label: "To (comma-separated test addresses, e.g. soc@example.com)", formType: text}
+          - {name: cc, label: "Cc (optional, comma-separated)", formType: text}
+          - {name: subject, label: "Subject", formType: text}
+          - {name: body, label: "Body (HTML, e.g. <p>Update text</p>)", formType: textarea}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          to: "{{ vars.input.params.to | trim }}"
+          cc: "{{ (vars.input.params.cc or '') | trim }}"
+          subject: "{{ vars.input.params.subject | trim }}"
+          body: "{{ vars.input.params.body }}"
+        next: Recipient Given
+
+      - name: Recipient Given
+        type: decision
+        conditions:
+          - display: a To address was given
+            when: "{{ vars.to | length > 0 }}"
+            next: Send Notification
+        default: Report Missing Recipient
+
+      - name: Send Notification
+        type: connector
+        connector: smtp_ng
+        operation: send_email
+        params:
+          to_recipients: "{{ vars.to }}"
+          cc_recipients: "{{ vars.cc }}"
+          subject: "{{ vars.subject }}"
+          body: "{{ vars.body }}"
+        ignore_errors: true
+        next: Send Accepted
+
+      - name: Send Accepted
+        type: decision
+        conditions:
+          - display: the connector returned a sent result
+            when: "{{ vars.steps.Send_Notification.data is defined and vars.steps.Send_Notification.data is not none and vars.steps.Send_Notification.data.status == 'sent' }}"
+            next: Summarize Send
+        default: Report Send Failed
+
+      - name: Summarize Send
+        type: set_variable
+        vars:
+          summary: |
+            {%- set d = vars.steps.Send_Notification.data -%}
+            {%- set verified = (d.message_id | length > 0) and (d.accepted_count | int) >= 1 -%}
+            Sent "{{ d.subject }}" from {{ d.from }}.
+            Recipients: To {{ d.recipients.to | join(', ') if d.recipients.to else 'none' }}{% if d.recipients.cc %}; Cc {{ d.recipients.cc | join(', ') }}{% endif %}.
+            Server accepted {{ d.accepted_count }} recipient(s). Message ID {{ d.message_id }}.
+            Verification: {% if verified %}the SMTP server accepted the message with an ID. Delivery to the mailbox is not confirmed here; check the recipient or the mail server log.{% else %}the server returned no message ID or no accepted recipient. Treat the message as NOT sent and check the mail server.{% endif %}
+        next: End
+
+      - name: Report Missing Recipient
+        type: set_variable
+        vars:
+          summary: "Not sent. No To address was given. Enter at least one recipient and run again."
+        next: End
+
+      - name: Report Send Failed
+        type: set_variable
+        vars:
+          summary: "Not sent. The SMTP server did not accept the message to {{ vars.to }}. Check the connector configuration (host, port, TLS) and the mail server, then run again."
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Preflight
+  # ---------------------------------------------------------------------------
+
+  - name: "Preflight: Validate Message Then Send"
+    description: "Problem: a notification with a malformed address, an empty subject or an empty body is sent anyway and fails silently or lands with the wrong content. This playbook checks the message before anything leaves: every To address must look like an address, the subject and body must not be empty. Only a message that passes is sent through the connector. A failed check sends nothing and lists every problem. The playbook does not probe the SMTP server itself (the connector exposes no such operation and the code sandbox cannot open sockets), so a server that is down shows up as a send failure."
+    tag: "#SMTP"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Preflight: Validate Message Then Send"
+        requires_record: false
+        inputVariables:
+          - {name: to, label: "To (comma-separated addresses, e.g. soc@example.com)", formType: text}
+          - {name: subject, label: "Subject", formType: text}
+          - {name: body, label: "Body (HTML, e.g. <p>Update text</p>)", formType: textarea}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          to: "{{ (vars.input.params.to or '') | trim }}"
+          subject: "{{ (vars.input.params.subject or '') | trim }}"
+          body: "{{ vars.input.params.body or '' }}"
+        next: Preflight Check
+
+      - name: Preflight Check
+        type: code_snippet
+        code: |
+          to_raw = {{ vars.to | tojson }}
+          subject = {{ vars.subject | tojson }}
+          body = {{ vars.body | tojson }}
+          good = []
+          bad = []
+          for part in to_raw.replace(';', ',').split(','):
+              addr = part.strip()
+              if not addr:
+                  continue
+              local, at, host = addr.partition('@')
+              if at and local and ' ' not in addr and '.' in host and '@' not in host and not host.startswith('.') and not host.endswith('.'):
+                  good.append(addr)
+              else:
+                  bad.append(addr)
+          problems = []
+          if not good:
+              problems.append('no valid To address')
+          if bad:
+              problems.append('invalid address(es): ' + ', '.join(bad))
+          if not subject:
+              problems.append('empty subject')
+          if not body:
+              problems.append('empty body')
+          print({"ok": len(problems) == 0, "problems": problems, "to": ', '.join(good)})
+        ignore_errors: true
+        next: Preflight Passed
+
+      - name: Preflight Passed
+        type: decision
+        conditions:
+          - display: the message passed every check
+            when: "{{ vars.steps.Preflight_Check.data is defined and vars.steps.Preflight_Check.data is not none and vars.steps.Preflight_Check.data.code_output.ok == true }}"
+            next: Send Notification
+        default: Report Preflight Failed
+
+      - name: Send Notification
+        type: connector
+        connector: smtp_ng
+        operation: send_email
+        params:
+          to_recipients: "{{ vars.to }}"
+          subject: "{{ vars.subject }}"
+          body: "{{ vars.body }}"
+        ignore_errors: true
+        next: Send Accepted
+
+      - name: Send Accepted
+        type: decision
+        conditions:
+          - display: the connector returned a sent result
+            when: "{{ vars.steps.Send_Notification.data is defined and vars.steps.Send_Notification.data is not none and vars.steps.Send_Notification.data.status == 'sent' }}"
+            next: Summarize Send
+        default: Report Send Failed
+
+      - name: Summarize Send
+        type: set_variable
+        vars:
+          summary: |
+            {%- set d = vars.steps.Send_Notification.data -%}
+            Preflight passed (all addresses valid, subject and body present).
+            Sent "{{ d.subject }}" from {{ d.from }} to {{ d.recipients.to | join(', ') }}. Server accepted {{ d.accepted_count }} recipient(s). Message ID {{ d.message_id }}.
+            Delivery to the mailbox is not confirmed here; check the recipient or the mail server log.
+        next: End
+
+      - name: Report Preflight Failed
+        type: set_variable
+        vars:
+          summary: "Not sent. The preflight found: {{ vars.steps.Preflight_Check.data.code_output.problems | join('; ') if (vars.steps.Preflight_Check.data is defined and vars.steps.Preflight_Check.data is not none) else 'the check itself did not run' }}. Fix the message and run again."
+        next: End
+
+      - name: Report Send Failed
+        type: set_variable
+        vars:
+          summary: "Preflight passed, but the SMTP server did not accept the message to {{ vars.to }}. Check the connector configuration (host, port, TLS, From address) and the mail server, then run again."
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Bulk
+  # ---------------------------------------------------------------------------
+
+  - name: "Bulk: Send Notice to Each Recipient"
+    description: "Problem: one notice has to reach a short list of people, and a single 'To' line hides which addresses were refused or failed. This playbook splits the list, refuses the whole batch if any address is outside the allowed test domain or if the list has more than five addresses (nothing is sent), then sends one email per recipient, each as its own step, so one failed address does not stop the others. The summary gives the sent and failed count and names each failed address so it can be retried. Five is the cap per run; longer lists are split into batches."
+    tag: "#SMTP"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Bulk: Send Notice to Each Recipient"
+        requires_record: false
+        inputVariables:
+          - {name: recipients, label: "Recipients (comma-separated, up to five addresses)", formType: textarea}
+          - {name: domain, label: "Allowed domain for every recipient (default example.com)", formType: text}
+          - {name: subject, label: "Subject", formType: text}
+          - {name: body, label: "Body (HTML, e.g. <p>Notice text</p>)", formType: textarea}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          recipients_raw: "{{ vars.input.params.recipients or '' }}"
+          domain: "{{ (vars.input.params.domain or 'example.com') | trim }}"
+          subject: "{{ vars.input.params.subject | trim }}"
+          body: "{{ vars.input.params.body }}"
+        next: Split Recipients
+
+      - name: Split Recipients
+        type: code_snippet
+        code: |
+          raw = {{ vars.recipients_raw | tojson }}
+          domain = {{ vars.domain | tojson }}
+          allowed = []
+          refused = []
+          for part in raw.replace(';', ',').split(','):
+              addr = part.strip()
+              if not addr:
+                  continue
+              if addr.count('@') == 1 and addr.lower().endswith('@' + domain.lower()):
+                  allowed.append(addr)
+              else:
+                  refused.append(addr)
+          print({"allowed": allowed, "refused": refused})
+        ignore_errors: true
+        next: Batch Allowed
+
+      - name: Batch Allowed
+        type: decision
+        conditions:
+          - display: an address is outside the allowed domain
+            when: "{{ vars.steps.Split_Recipients.data is defined and vars.steps.Split_Recipients.data is not none and vars.steps.Split_Recipients.data.code_output.refused | length > 0 }}"
+            next: Report Refused
+          - display: no recipient given
+            when: "{{ vars.steps.Split_Recipients.data is defined and vars.steps.Split_Recipients.data is not none and vars.steps.Split_Recipients.data.code_output.allowed | length == 0 }}"
+            next: Report Empty
+          - display: more than five recipients
+            when: "{{ vars.steps.Split_Recipients.data is defined and vars.steps.Split_Recipients.data is not none and vars.steps.Split_Recipients.data.code_output.allowed | length > 5 }}"
+            next: Report Too Many
+        default: Send Recipient 1
+
+      - name: Send Recipient 1
+        type: connector
+        connector: smtp_ng
+        operation: send_email
+        when: "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 1 }}"
+        params:
+          to_recipients: "{{ vars.steps.Split_Recipients.data.code_output.allowed[0] }}"
+          subject: "{{ vars.subject }}"
+          body: "{{ vars.body }}"
+        ignore_errors: true
+        next: Send Recipient 2
+      - name: Send Recipient 2
+        type: connector
+        connector: smtp_ng
+        operation: send_email
+        when: "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 2 }}"
+        params:
+          to_recipients: "{{ vars.steps.Split_Recipients.data.code_output.allowed[1] }}"
+          subject: "{{ vars.subject }}"
+          body: "{{ vars.body }}"
+        ignore_errors: true
+        next: Send Recipient 3
+      - name: Send Recipient 3
+        type: connector
+        connector: smtp_ng
+        operation: send_email
+        when: "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 3 }}"
+        params:
+          to_recipients: "{{ vars.steps.Split_Recipients.data.code_output.allowed[2] }}"
+          subject: "{{ vars.subject }}"
+          body: "{{ vars.body }}"
+        ignore_errors: true
+        next: Send Recipient 4
+      - name: Send Recipient 4
+        type: connector
+        connector: smtp_ng
+        operation: send_email
+        when: "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 4 }}"
+        params:
+          to_recipients: "{{ vars.steps.Split_Recipients.data.code_output.allowed[3] }}"
+          subject: "{{ vars.subject }}"
+          body: "{{ vars.body }}"
+        ignore_errors: true
+        next: Send Recipient 5
+      - name: Send Recipient 5
+        type: connector
+        connector: smtp_ng
+        operation: send_email
+        when: "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 5 }}"
+        params:
+          to_recipients: "{{ vars.steps.Split_Recipients.data.code_output.allowed[4] }}"
+          subject: "{{ vars.subject }}"
+          body: "{{ vars.body }}"
+        ignore_errors: true
+        next: Summarize Bulk
+
+      - name: Summarize Bulk
+        type: set_variable
+        vars:
+          summary: |
+            {%- set recips = vars.steps.Split_Recipients.data.code_output.allowed -%}
+            {%- set results = [(vars.steps.Send_Recipient_1 or {}), (vars.steps.Send_Recipient_2 or {}), (vars.steps.Send_Recipient_3 or {}), (vars.steps.Send_Recipient_4 or {}), (vars.steps.Send_Recipient_5 or {})] -%}
+            {%- set ns = namespace(i=0, sent=0, failed=0, lines='') -%}
+            {%- for r in results -%}
+              {%- if ns.i < (recips | length) -%}
+                {%- set addr = recips[ns.i] -%}
+                {%- set ns.i = ns.i + 1 -%}
+                {%- if r.data is defined and r.data is not none and r.data.status == 'sent' -%}
+                  {%- set ns.sent = ns.sent + 1 -%}
+                  {%- set ns.lines = ns.lines ~ '\n- ' ~ addr ~ ': sent (message ' ~ r.data.message_id ~ ')' -%}
+                {%- else -%}
+                  {%- set ns.failed = ns.failed + 1 -%}
+                  {%- set ns.lines = ns.lines ~ '\n- ' ~ addr ~ ': NOT sent (the SMTP server or connector returned an error)' -%}
+                {%- endif -%}
+              {%- endif -%}
+            {%- endfor -%}
+            Bulk notice "{{ vars.subject }}": {{ ns.sent }} sent, {{ ns.failed }} failed, of {{ recips | length }} recipient(s).{{ ns.lines }}
+            {% if ns.failed > 0 %}Retry the failed addresses with the Notify playbook once the cause is fixed.{% else %}Every address was accepted by the SMTP server. Delivery to each mailbox is not confirmed here.{% endif %}
+        next: End
+
+      - name: Report Refused
+        type: set_variable
+        vars:
+          summary: "Nothing sent. These address(es) are outside the allowed domain {{ vars.domain }}: {{ vars.steps.Split_Recipients.data.code_output.refused | join(', ') }}. Remove them or change the allowed domain, then run again."
+        next: End
+
+      - name: Report Empty
+        type: set_variable
+        vars:
+          summary: "Nothing sent. No recipient address was given."
+        next: End
+
+      - name: Report Too Many
+        type: set_variable
+        vars:
+          summary: "Nothing sent. The list has {{ vars.steps.Split_Recipients.data.code_output.allowed | length }} addresses; one run sends to at most five. Split the list into batches of five or fewer and run each batch."
+        next: End
+
+      - name: End
+        type: end

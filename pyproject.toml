@@ -9,7 +9,7 @@ packages = ["smtp_ng"]
 
 [project]
 name = "connector-smtp-ng"
-version = "1.0.2"
+version = "1.0.3"
 description = "FortiSOAR SMTP (Next-Gen) connector — stdlib smtplib, pydantic-validated, structured results."
 requires-python = ">=3.10"
 license = { text = "MIT" }

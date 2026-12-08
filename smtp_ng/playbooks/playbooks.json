@@ -1,0 +1,1342 @@
+{
+  "type": "workflow_collections",
+  "macros": [],
+  "exported_tags": [],
+  "data": [
+    {
+      "@type": "WorkflowCollection",
+      "name": "Sample - SMTP (Next-Gen) - 1.0.3",
+      "description": "Use-case playbooks for the SMTP (Next-Gen) connector. They send a notification and confirm the server accepted it, validate a message before it is sent, and send one notice to a list of recipients with a per-recipient result.",
+      "visible": true,
+      "image": null,
+      "uuid": "676006ab-37aa-571e-99fd-36461a2e0876",
+      "recordTags": [],
+      "workflows": [
+        {
+          "@type": "Workflow",
+          "name": "Notify: Send Email and Verify Result",
+          "aliasName": null,
+          "tag": "#SMTP",
+          "recordTags": [],
+          "description": "Problem: an analyst needs to notify a person or a team of an incident update and must know the message was accepted, not just attempted. This playbook sends the email through the connector, reads the structured send result (status, message ID, accepted recipient count), and summarises it. The summary says what was accepted and by whom. It does not prove the mailbox received the message: that is checked in the mail server or the recipient's mailbox.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688187,
+          "collection": "/api/3/workflow_collections/676006ab-37aa-571e-99fd-36461a2e0876",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/e36fc46a-5e59-53ad-9c48-0c51feb9fde4",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "to",
+                    "label": "To (comma-separated test addresses, e.g. soc@example.com)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "cc",
+                    "label": "Cc (optional, comma-separated)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "subject",
+                    "label": "Subject",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "body",
+                    "label": "Body (HTML, e.g. <p>Update text</p>)",
+                    "formType": "textarea",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Notify: Send Email and Verify Result",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "b4cc1ad5-8ac2-5883-b906-bb081378f126",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "to": "{{vars.request.data[\"to\"]}}",
+                      "cc": "{{vars.request.data[\"cc\"]}}",
+                      "subject": "{{vars.request.data[\"subject\"]}}",
+                      "body": "{{vars.request.data[\"body\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "e36fc46a-5e59-53ad-9c48-0c51feb9fde4"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "to": "{{ vars.input.params.to | trim }}",
+                "cc": "{{ (vars.input.params.cc or '') | trim }}",
+                "subject": "{{ vars.input.params.subject | trim }}",
+                "body": "{{ vars.input.params.body }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "aea26440-642b-5239-a96c-0e2772fb97bc"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Recipient Given",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "a To address was given",
+                    "condition": "{{ vars.to | length > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/34591627-d48f-5e1d-9b55-246e645ef44b",
+                    "step_name": "Send Notification"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/55ec6a94-e6f4-5118-a3f1-4affa6edef67",
+                    "step_name": "Report Missing Recipient"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "6ed0cd0a-56a2-503f-9817-9e11574244d9"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Notification",
+              "description": null,
+              "arguments": {
+                "connector": "smtp_ng",
+                "operation": "send_email",
+                "params": {
+                  "to_recipients": "{{ vars.to }}",
+                  "cc_recipients": "{{ vars.cc }}",
+                  "subject": "{{ vars.subject }}",
+                  "body": "{{ vars.body }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.3",
+                "name": "SMTP (Next-Gen)",
+                "operationTitle": "Send Email",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "34591627-d48f-5e1d-9b55-246e645ef44b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Accepted",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "the connector returned a sent result",
+                    "condition": "{{ vars.steps.Send_Notification.data is defined and vars.steps.Send_Notification.data is not none and vars.steps.Send_Notification.data.status == 'sent' }}",
+                    "step_iri": "/api/3/workflow_steps/17c72128-81dd-52df-b830-31fc190d7c3e",
+                    "step_name": "Summarize Send"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/ede86f6f-78e2-5f32-886d-6993983dd2b8",
+                    "step_name": "Report Send Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "546022a5-a1a5-5fee-b038-f25bdd002a6c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Send",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set d = vars.steps.Send_Notification.data -%}\n{%- set verified = (d.message_id | length > 0) and (d.accepted_count | int) >= 1 -%}\nSent \"{{ d.subject }}\" from {{ d.from }}.\nRecipients: To {{ d.recipients.to | join(', ') if d.recipients.to else 'none' }}{% if d.recipients.cc %}; Cc {{ d.recipients.cc | join(', ') }}{% endif %}.\nServer accepted {{ d.accepted_count }} recipient(s). Message ID {{ d.message_id }}.\nVerification: {% if verified %}the SMTP server accepted the message with an ID. Delivery to the mailbox is not confirmed here; check the recipient or the mail server log.{% else %}the server returned no message ID or no accepted recipient. Treat the message as NOT sent and check the mail server.{% endif %}\n"
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "17c72128-81dd-52df-b830-31fc190d7c3e"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Missing Recipient",
+              "description": null,
+              "arguments": {
+                "summary": "Not sent. No To address was given. Enter at least one recipient and run again."
+              },
+              "status": null,
+              "top": "510",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "55ec6a94-e6f4-5118-a3f1-4affa6edef67"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Send Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Not sent. The SMTP server did not accept the message to {{ vars.to }}. Check the connector configuration (host, port, TLS) and the mail server, then run again."
+              },
+              "status": null,
+              "top": "770",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "ede86f6f-78e2-5f32-886d-6993983dd2b8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "49e03c75-66c1-5fd2-a62c-b52fc10a7500"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/aea26440-642b-5239-a96c-0e2772fb97bc",
+              "sourceStep": "/api/3/workflow_steps/e36fc46a-5e59-53ad-9c48-0c51feb9fde4",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4d71a788-bfb0-5ac4-ac64-979360c5b114"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Recipient Given",
+              "targetStep": "/api/3/workflow_steps/6ed0cd0a-56a2-503f-9817-9e11574244d9",
+              "sourceStep": "/api/3/workflow_steps/aea26440-642b-5239-a96c-0e2772fb97bc",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a07d5638-ba4d-54db-b01c-51e4ca658b68"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Recipient Given -> Send Notification",
+              "targetStep": "/api/3/workflow_steps/34591627-d48f-5e1d-9b55-246e645ef44b",
+              "sourceStep": "/api/3/workflow_steps/6ed0cd0a-56a2-503f-9817-9e11574244d9",
+              "label": "a To address was given",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "67baf1a0-09a5-57a1-80a7-038954184f59"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Recipient Given -> Report Missing Recipient",
+              "targetStep": "/api/3/workflow_steps/55ec6a94-e6f4-5118-a3f1-4affa6edef67",
+              "sourceStep": "/api/3/workflow_steps/6ed0cd0a-56a2-503f-9817-9e11574244d9",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "bcbcc99d-d606-59c4-8f95-df42e2c49eb3"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Notification -> Send Accepted",
+              "targetStep": "/api/3/workflow_steps/546022a5-a1a5-5fee-b038-f25bdd002a6c",
+              "sourceStep": "/api/3/workflow_steps/34591627-d48f-5e1d-9b55-246e645ef44b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7cf99143-71dc-5413-b709-12427779f5d0"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Accepted -> Summarize Send",
+              "targetStep": "/api/3/workflow_steps/17c72128-81dd-52df-b830-31fc190d7c3e",
+              "sourceStep": "/api/3/workflow_steps/546022a5-a1a5-5fee-b038-f25bdd002a6c",
+              "label": "the connector returned a sent result",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "cc89008a-a6f2-5c87-91b2-c0c840c11ae2"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Accepted -> Report Send Failed",
+              "targetStep": "/api/3/workflow_steps/ede86f6f-78e2-5f32-886d-6993983dd2b8",
+              "sourceStep": "/api/3/workflow_steps/546022a5-a1a5-5fee-b038-f25bdd002a6c",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "0a91b9b3-a7c7-58af-a25a-ddd94e111842"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Send -> End",
+              "targetStep": "/api/3/workflow_steps/49e03c75-66c1-5fd2-a62c-b52fc10a7500",
+              "sourceStep": "/api/3/workflow_steps/17c72128-81dd-52df-b830-31fc190d7c3e",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "5c23e0b9-e1ef-58ee-b75b-c239fad211b7"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Missing Recipient -> End",
+              "targetStep": "/api/3/workflow_steps/49e03c75-66c1-5fd2-a62c-b52fc10a7500",
+              "sourceStep": "/api/3/workflow_steps/55ec6a94-e6f4-5118-a3f1-4affa6edef67",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "30510e6b-648e-5f4b-a331-33c9b560dd50"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Send Failed -> End",
+              "targetStep": "/api/3/workflow_steps/49e03c75-66c1-5fd2-a62c-b52fc10a7500",
+              "sourceStep": "/api/3/workflow_steps/ede86f6f-78e2-5f32-886d-6993983dd2b8",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f2ff1d77-51e0-589a-9141-971241794d44"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "88f3fd42-3d19-5d70-8967-6cbe7d8fe572",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "Preflight: Validate Message Then Send",
+          "aliasName": null,
+          "tag": "#SMTP",
+          "recordTags": [],
+          "description": "Problem: a notification with a malformed address, an empty subject or an empty body is sent anyway and fails silently or lands with the wrong content. This playbook checks the message before anything leaves: every To address must look like an address, the subject and body must not be empty. Only a message that passes is sent through the connector. A failed check sends nothing and lists every problem. The playbook does not probe the SMTP server itself (the connector exposes no such operation and the code sandbox cannot open sockets), so a server that is down shows up as a send failure.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688187,
+          "collection": "/api/3/workflow_collections/676006ab-37aa-571e-99fd-36461a2e0876",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/560e147a-0e83-5b81-809e-9cc4a36a04a5",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "to",
+                    "label": "To (comma-separated addresses, e.g. soc@example.com)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "subject",
+                    "label": "Subject",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "body",
+                    "label": "Body (HTML, e.g. <p>Update text</p>)",
+                    "formType": "textarea",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Preflight: Validate Message Then Send",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "3351169d-6cd2-52ae-926a-9797548fac45",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "to": "{{vars.request.data[\"to\"]}}",
+                      "subject": "{{vars.request.data[\"subject\"]}}",
+                      "body": "{{vars.request.data[\"body\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "560e147a-0e83-5b81-809e-9cc4a36a04a5"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "to": "{{ (vars.input.params.to or '') | trim }}",
+                "subject": "{{ (vars.input.params.subject or '') | trim }}",
+                "body": "{{ vars.input.params.body or '' }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "23068570-8a27-53c2-b7e9-0ad78f2742c7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Preflight Check",
+              "description": null,
+              "arguments": {
+                "ignore_errors": true,
+                "connector": "code-snippet",
+                "operation": "python_inline_code_editor",
+                "operationTitle": "Execute Python Code",
+                "version": "2.1.4",
+                "step_variables": [],
+                "params": {
+                  "python_function": "to_raw = {{ vars.to | tojson }}\nsubject = {{ vars.subject | tojson }}\nbody = {{ vars.body | tojson }}\ngood = []\nbad = []\nfor part in to_raw.replace(';', ',').split(','):\n    addr = part.strip()\n    if not addr:\n        continue\n    local, at, host = addr.partition('@')\n    if at and local and ' ' not in addr and '.' in host and '@' not in host and not host.startswith('.') and not host.endswith('.'):\n        good.append(addr)\n    else:\n        bad.append(addr)\nproblems = []\nif not good:\n    problems.append('no valid To address')\nif bad:\n    problems.append('invalid address(es): ' + ', '.join(bad))\nif not subject:\n    problems.append('empty subject')\nif not body:\n    problems.append('empty body')\nprint({\"ok\": len(problems) == 0, \"problems\": problems, \"to\": ', '.join(good)})\n"
+                },
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/1fdd14cc-d6b4-4335-a3af-ab49c8ed2fd8",
+              "group": null,
+              "uuid": "972a6ab0-bbcc-59ef-8854-7897ba70f6c1"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Preflight Passed",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "the message passed every check",
+                    "condition": "{{ vars.steps.Preflight_Check.data is defined and vars.steps.Preflight_Check.data is not none and vars.steps.Preflight_Check.data.code_output.ok == true }}",
+                    "step_iri": "/api/3/workflow_steps/b10bae6e-ab29-5c41-b072-9b87fe673bd5",
+                    "step_name": "Send Notification"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/e4257e19-309c-54b8-9679-fd1f8814a6bc",
+                    "step_name": "Report Preflight Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "986d6471-8800-5869-8f86-aa68c8d59234"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Notification",
+              "description": null,
+              "arguments": {
+                "connector": "smtp_ng",
+                "operation": "send_email",
+                "params": {
+                  "to_recipients": "{{ vars.to }}",
+                  "subject": "{{ vars.subject }}",
+                  "body": "{{ vars.body }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.3",
+                "name": "SMTP (Next-Gen)",
+                "operationTitle": "Send Email",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "b10bae6e-ab29-5c41-b072-9b87fe673bd5"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Accepted",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "the connector returned a sent result",
+                    "condition": "{{ vars.steps.Send_Notification.data is defined and vars.steps.Send_Notification.data is not none and vars.steps.Send_Notification.data.status == 'sent' }}",
+                    "step_iri": "/api/3/workflow_steps/038de24d-2303-52cb-8fea-9513d59be135",
+                    "step_name": "Summarize Send"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/01cd1129-ec04-533f-8233-17a5a4bfdbc1",
+                    "step_name": "Report Send Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "b20ca669-b6be-58c4-b6a6-e203927a2c00"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Send",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set d = vars.steps.Send_Notification.data -%}\nPreflight passed (all addresses valid, subject and body present).\nSent \"{{ d.subject }}\" from {{ d.from }} to {{ d.recipients.to | join(', ') }}. Server accepted {{ d.accepted_count }} recipient(s). Message ID {{ d.message_id }}.\nDelivery to the mailbox is not confirmed here; check the recipient or the mail server log.\n"
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "038de24d-2303-52cb-8fea-9513d59be135"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Preflight Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Not sent. The preflight found: {{ vars.steps.Preflight_Check.data.code_output.problems | join('; ') if (vars.steps.Preflight_Check.data is defined and vars.steps.Preflight_Check.data is not none) else 'the check itself did not run' }}. Fix the message and run again."
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "e4257e19-309c-54b8-9679-fd1f8814a6bc"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Send Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Preflight passed, but the SMTP server did not accept the message to {{ vars.to }}. Check the connector configuration (host, port, TLS, From address) and the mail server, then run again."
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "01cd1129-ec04-533f-8233-17a5a4bfdbc1"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "00a8a56b-5a10-572f-a7d6-a6aca4d03589"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/23068570-8a27-53c2-b7e9-0ad78f2742c7",
+              "sourceStep": "/api/3/workflow_steps/560e147a-0e83-5b81-809e-9cc4a36a04a5",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e2353438-4662-58f5-a7e4-304156f8fe9d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Preflight Check",
+              "targetStep": "/api/3/workflow_steps/972a6ab0-bbcc-59ef-8854-7897ba70f6c1",
+              "sourceStep": "/api/3/workflow_steps/23068570-8a27-53c2-b7e9-0ad78f2742c7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "49ccb9cb-27d0-58f6-8223-bc53f0c02fc0"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Preflight Check -> Preflight Passed",
+              "targetStep": "/api/3/workflow_steps/986d6471-8800-5869-8f86-aa68c8d59234",
+              "sourceStep": "/api/3/workflow_steps/972a6ab0-bbcc-59ef-8854-7897ba70f6c1",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "972d6420-d55b-5ac4-a39d-bb9aa64553c3"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Preflight Passed -> Send Notification",
+              "targetStep": "/api/3/workflow_steps/b10bae6e-ab29-5c41-b072-9b87fe673bd5",
+              "sourceStep": "/api/3/workflow_steps/986d6471-8800-5869-8f86-aa68c8d59234",
+              "label": "the message passed every check",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "fa52ffd8-d781-5711-87ed-118ca85b2349"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Preflight Passed -> Report Preflight Failed",
+              "targetStep": "/api/3/workflow_steps/e4257e19-309c-54b8-9679-fd1f8814a6bc",
+              "sourceStep": "/api/3/workflow_steps/986d6471-8800-5869-8f86-aa68c8d59234",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "50a0a77b-d6c1-5fc6-844c-a9417af0200a"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Notification -> Send Accepted",
+              "targetStep": "/api/3/workflow_steps/b20ca669-b6be-58c4-b6a6-e203927a2c00",
+              "sourceStep": "/api/3/workflow_steps/b10bae6e-ab29-5c41-b072-9b87fe673bd5",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9443f943-9e53-52c3-9a9f-536d7acf1883"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Accepted -> Summarize Send",
+              "targetStep": "/api/3/workflow_steps/038de24d-2303-52cb-8fea-9513d59be135",
+              "sourceStep": "/api/3/workflow_steps/b20ca669-b6be-58c4-b6a6-e203927a2c00",
+              "label": "the connector returned a sent result",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "01c07f34-5373-5d8f-8958-d9ccce6bfdec"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Accepted -> Report Send Failed",
+              "targetStep": "/api/3/workflow_steps/01cd1129-ec04-533f-8233-17a5a4bfdbc1",
+              "sourceStep": "/api/3/workflow_steps/b20ca669-b6be-58c4-b6a6-e203927a2c00",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e62b18d5-e71d-55b1-9c6c-16b365d6e91c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Send -> End",
+              "targetStep": "/api/3/workflow_steps/00a8a56b-5a10-572f-a7d6-a6aca4d03589",
+              "sourceStep": "/api/3/workflow_steps/038de24d-2303-52cb-8fea-9513d59be135",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "00e86b4b-966d-559d-a651-700c46827e8d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Preflight Failed -> End",
+              "targetStep": "/api/3/workflow_steps/00a8a56b-5a10-572f-a7d6-a6aca4d03589",
+              "sourceStep": "/api/3/workflow_steps/e4257e19-309c-54b8-9679-fd1f8814a6bc",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "16e43507-ba98-523b-ac37-72819cdf885c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Send Failed -> End",
+              "targetStep": "/api/3/workflow_steps/00a8a56b-5a10-572f-a7d6-a6aca4d03589",
+              "sourceStep": "/api/3/workflow_steps/01cd1129-ec04-533f-8233-17a5a4bfdbc1",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "bb5ab1b9-a7c7-5200-9a1d-52a19b403f6e"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "c10ef60e-37c1-5520-a313-568776d7c891",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "Bulk: Send Notice to Each Recipient",
+          "aliasName": null,
+          "tag": "#SMTP",
+          "recordTags": [],
+          "description": "Problem: one notice has to reach a short list of people, and a single 'To' line hides which addresses were refused or failed. This playbook splits the list, refuses the whole batch if any address is outside the allowed test domain or if the list has more than five addresses (nothing is sent), then sends one email per recipient, each as its own step, so one failed address does not stop the others. The summary gives the sent and failed count and names each failed address so it can be retried. Five is the cap per run; longer lists are split into batches.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688187,
+          "collection": "/api/3/workflow_collections/676006ab-37aa-571e-99fd-36461a2e0876",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/0085fd1c-0782-5de6-b52c-345ff5ec6964",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "recipients",
+                    "label": "Recipients (comma-separated, up to five addresses)",
+                    "formType": "textarea",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "domain",
+                    "label": "Allowed domain for every recipient (default example.com)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "subject",
+                    "label": "Subject",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "body",
+                    "label": "Body (HTML, e.g. <p>Notice text</p>)",
+                    "formType": "textarea",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Bulk: Send Notice to Each Recipient",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "e113cd49-969a-5ac7-a6cd-ab1fd1448846",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "recipients": "{{vars.request.data[\"recipients\"]}}",
+                      "domain": "{{vars.request.data[\"domain\"]}}",
+                      "subject": "{{vars.request.data[\"subject\"]}}",
+                      "body": "{{vars.request.data[\"body\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "0085fd1c-0782-5de6-b52c-345ff5ec6964"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "recipients_raw": "{{ vars.input.params.recipients or '' }}",
+                "domain": "{{ (vars.input.params.domain or 'example.com') | trim }}",
+                "subject": "{{ vars.input.params.subject | trim }}",
+                "body": "{{ vars.input.params.body }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "20def17c-0ea9-586b-a635-f601d11bfee0"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Split Recipients",
+              "description": null,
+              "arguments": {
+                "ignore_errors": true,
+                "connector": "code-snippet",
+                "operation": "python_inline_code_editor",
+                "operationTitle": "Execute Python Code",
+                "version": "2.1.4",
+                "step_variables": [],
+                "params": {
+                  "python_function": "raw = {{ vars.recipients_raw | tojson }}\ndomain = {{ vars.domain | tojson }}\nallowed = []\nrefused = []\nfor part in raw.replace(';', ',').split(','):\n    addr = part.strip()\n    if not addr:\n        continue\n    if addr.count('@') == 1 and addr.lower().endswith('@' + domain.lower()):\n        allowed.append(addr)\n    else:\n        refused.append(addr)\nprint({\"allowed\": allowed, \"refused\": refused})\n"
+                },
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/1fdd14cc-d6b4-4335-a3af-ab49c8ed2fd8",
+              "group": null,
+              "uuid": "aecba896-c11c-563a-9ddc-1776fc12b12d"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Batch Allowed",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "an address is outside the allowed domain",
+                    "condition": "{{ vars.steps.Split_Recipients.data is defined and vars.steps.Split_Recipients.data is not none and vars.steps.Split_Recipients.data.code_output.refused | length > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/f903994a-afac-54aa-8a9a-1faa63927acd",
+                    "step_name": "Report Refused"
+                  },
+                  {
+                    "option": "no recipient given",
+                    "condition": "{{ vars.steps.Split_Recipients.data is defined and vars.steps.Split_Recipients.data is not none and vars.steps.Split_Recipients.data.code_output.allowed | length == 0 }}",
+                    "step_iri": "/api/3/workflow_steps/84b2aab1-f189-57b3-9675-9749658ac44b",
+                    "step_name": "Report Empty"
+                  },
+                  {
+                    "option": "more than five recipients",
+                    "condition": "{{ vars.steps.Split_Recipients.data is defined and vars.steps.Split_Recipients.data is not none and vars.steps.Split_Recipients.data.code_output.allowed | length > 5 }}",
+                    "step_iri": "/api/3/workflow_steps/008ba96b-8ef6-503b-b8e6-9aa1205756c2",
+                    "step_name": "Report Too Many"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/30e48d10-be15-5642-b953-2521dca3f265",
+                    "step_name": "Send Recipient 1"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "533abe65-c16f-5f90-b4df-64c8e623cd1c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Recipient 1",
+              "description": null,
+              "arguments": {
+                "connector": "smtp_ng",
+                "operation": "send_email",
+                "when": "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 1 }}",
+                "params": {
+                  "to_recipients": "{{ vars.steps.Split_Recipients.data.code_output.allowed[0] }}",
+                  "subject": "{{ vars.subject }}",
+                  "body": "{{ vars.body }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.3",
+                "name": "SMTP (Next-Gen)",
+                "operationTitle": "Send Email",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "1220",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "30e48d10-be15-5642-b953-2521dca3f265"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Recipient 2",
+              "description": null,
+              "arguments": {
+                "connector": "smtp_ng",
+                "operation": "send_email",
+                "when": "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 2 }}",
+                "params": {
+                  "to_recipients": "{{ vars.steps.Split_Recipients.data.code_output.allowed[1] }}",
+                  "subject": "{{ vars.subject }}",
+                  "body": "{{ vars.body }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.3",
+                "name": "SMTP (Next-Gen)",
+                "operationTitle": "Send Email",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "1220",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "72e9d6b2-f291-5d62-b006-de4ab5984628"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Recipient 3",
+              "description": null,
+              "arguments": {
+                "connector": "smtp_ng",
+                "operation": "send_email",
+                "when": "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 3 }}",
+                "params": {
+                  "to_recipients": "{{ vars.steps.Split_Recipients.data.code_output.allowed[2] }}",
+                  "subject": "{{ vars.subject }}",
+                  "body": "{{ vars.body }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.3",
+                "name": "SMTP (Next-Gen)",
+                "operationTitle": "Send Email",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "900",
+              "left": "1220",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "c4aed5d1-5614-513b-93d3-d76cc2f27053"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Recipient 4",
+              "description": null,
+              "arguments": {
+                "connector": "smtp_ng",
+                "operation": "send_email",
+                "when": "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 4 }}",
+                "params": {
+                  "to_recipients": "{{ vars.steps.Split_Recipients.data.code_output.allowed[3] }}",
+                  "subject": "{{ vars.subject }}",
+                  "body": "{{ vars.body }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.3",
+                "name": "SMTP (Next-Gen)",
+                "operationTitle": "Send Email",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1030",
+              "left": "1220",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "3f6ca27a-d1ba-5ecb-b291-eddb099c4d14"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Send Recipient 5",
+              "description": null,
+              "arguments": {
+                "connector": "smtp_ng",
+                "operation": "send_email",
+                "when": "{{ vars.steps.Split_Recipients.data.code_output.allowed | length >= 5 }}",
+                "params": {
+                  "to_recipients": "{{ vars.steps.Split_Recipients.data.code_output.allowed[4] }}",
+                  "subject": "{{ vars.subject }}",
+                  "body": "{{ vars.body }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.3",
+                "name": "SMTP (Next-Gen)",
+                "operationTitle": "Send Email",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1160",
+              "left": "1220",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "54945aef-c628-5e50-8ee3-6f4098b693cd"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Bulk",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set recips = vars.steps.Split_Recipients.data.code_output.allowed -%}\n{%- set results = [(vars.steps.Send_Recipient_1 or {}), (vars.steps.Send_Recipient_2 or {}), (vars.steps.Send_Recipient_3 or {}), (vars.steps.Send_Recipient_4 or {}), (vars.steps.Send_Recipient_5 or {})] -%}\n{%- set ns = namespace(i=0, sent=0, failed=0, lines='') -%}\n{%- for r in results -%}\n  {%- if ns.i < (recips | length) -%}\n    {%- set addr = recips[ns.i] -%}\n    {%- set ns.i = ns.i + 1 -%}\n    {%- if r.data is defined and r.data is not none and r.data.status == 'sent' -%}\n      {%- set ns.sent = ns.sent + 1 -%}\n      {%- set ns.lines = ns.lines ~ '\\n- ' ~ addr ~ ': sent (message ' ~ r.data.message_id ~ ')' -%}\n    {%- else -%}\n      {%- set ns.failed = ns.failed + 1 -%}\n      {%- set ns.lines = ns.lines ~ '\\n- ' ~ addr ~ ': NOT sent (the SMTP server or connector returned an error)' -%}\n    {%- endif -%}\n  {%- endif -%}\n{%- endfor -%}\nBulk notice \"{{ vars.subject }}\": {{ ns.sent }} sent, {{ ns.failed }} failed, of {{ recips | length }} recipient(s).{{ ns.lines }}\n{% if ns.failed > 0 %}Retry the failed addresses with the Notify playbook once the cause is fixed.{% else %}Every address was accepted by the SMTP server. Delivery to each mailbox is not confirmed here.{% endif %}\n"
+              },
+              "status": null,
+              "top": "1290",
+              "left": "1220",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "97b7fa97-474d-544b-a475-c0b814cbc356"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Refused",
+              "description": null,
+              "arguments": {
+                "summary": "Nothing sent. These address(es) are outside the allowed domain {{ vars.domain }}: {{ vars.steps.Split_Recipients.data.code_output.refused | join(', ') }}. Remove them or change the allowed domain, then run again."
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "f903994a-afac-54aa-8a9a-1faa63927acd"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Empty",
+              "description": null,
+              "arguments": {
+                "summary": "Nothing sent. No recipient address was given."
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "84b2aab1-f189-57b3-9675-9749658ac44b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Too Many",
+              "description": null,
+              "arguments": {
+                "summary": "Nothing sent. The list has {{ vars.steps.Split_Recipients.data.code_output.allowed | length }} addresses; one run sends to at most five. Split the list into batches of five or fewer and run each batch."
+              },
+              "status": null,
+              "top": "640",
+              "left": "880",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "008ba96b-8ef6-503b-b8e6-9aa1205756c2"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1420",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "49769ff0-20ba-5866-8d08-deb491003906"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/20def17c-0ea9-586b-a635-f601d11bfee0",
+              "sourceStep": "/api/3/workflow_steps/0085fd1c-0782-5de6-b52c-345ff5ec6964",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "b0c70ed3-f223-5491-9c7e-1c1d744eb437"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Split Recipients",
+              "targetStep": "/api/3/workflow_steps/aecba896-c11c-563a-9ddc-1776fc12b12d",
+              "sourceStep": "/api/3/workflow_steps/20def17c-0ea9-586b-a635-f601d11bfee0",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1f6f9da4-4317-5c22-859f-af94636e14db"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Split Recipients -> Batch Allowed",
+              "targetStep": "/api/3/workflow_steps/533abe65-c16f-5f90-b4df-64c8e623cd1c",
+              "sourceStep": "/api/3/workflow_steps/aecba896-c11c-563a-9ddc-1776fc12b12d",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "07c9ef20-2481-5a17-87d7-6d76264f1203"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Batch Allowed -> Report Refused",
+              "targetStep": "/api/3/workflow_steps/f903994a-afac-54aa-8a9a-1faa63927acd",
+              "sourceStep": "/api/3/workflow_steps/533abe65-c16f-5f90-b4df-64c8e623cd1c",
+              "label": "an address is outside the allowed domain",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "850b2c17-fc3b-5b87-9549-ffb35d004b85"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Batch Allowed -> Report Empty",
+              "targetStep": "/api/3/workflow_steps/84b2aab1-f189-57b3-9675-9749658ac44b",
+              "sourceStep": "/api/3/workflow_steps/533abe65-c16f-5f90-b4df-64c8e623cd1c",
+              "label": "no recipient given",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1c00aa0b-37d5-571c-80b4-fb0017cb7c20"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Batch Allowed -> Report Too Many",
+              "targetStep": "/api/3/workflow_steps/008ba96b-8ef6-503b-b8e6-9aa1205756c2",
+              "sourceStep": "/api/3/workflow_steps/533abe65-c16f-5f90-b4df-64c8e623cd1c",
+              "label": "more than five recipients",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "33d8a86b-d718-5977-b123-1d8318fd92e0"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Batch Allowed -> Send Recipient 1",
+              "targetStep": "/api/3/workflow_steps/30e48d10-be15-5642-b953-2521dca3f265",
+              "sourceStep": "/api/3/workflow_steps/533abe65-c16f-5f90-b4df-64c8e623cd1c",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "25d37e3a-8eff-58d3-bbbe-5e56fa76113c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Recipient 1 -> Send Recipient 2",
+              "targetStep": "/api/3/workflow_steps/72e9d6b2-f291-5d62-b006-de4ab5984628",
+              "sourceStep": "/api/3/workflow_steps/30e48d10-be15-5642-b953-2521dca3f265",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "b2bd7fe1-5303-5004-8742-c1a18bd57e6a"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Recipient 2 -> Send Recipient 3",
+              "targetStep": "/api/3/workflow_steps/c4aed5d1-5614-513b-93d3-d76cc2f27053",
+              "sourceStep": "/api/3/workflow_steps/72e9d6b2-f291-5d62-b006-de4ab5984628",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "05976495-9c31-598b-8a4b-f09ffa02ddf7"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Recipient 3 -> Send Recipient 4",
+              "targetStep": "/api/3/workflow_steps/3f6ca27a-d1ba-5ecb-b291-eddb099c4d14",
+              "sourceStep": "/api/3/workflow_steps/c4aed5d1-5614-513b-93d3-d76cc2f27053",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "b51c49de-d1ad-5396-b637-4a7bd2175162"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Recipient 4 -> Send Recipient 5",
+              "targetStep": "/api/3/workflow_steps/54945aef-c628-5e50-8ee3-6f4098b693cd",
+              "sourceStep": "/api/3/workflow_steps/3f6ca27a-d1ba-5ecb-b291-eddb099c4d14",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4206f2d1-a5e4-56ce-8573-214f3275f325"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Send Recipient 5 -> Summarize Bulk",
+              "targetStep": "/api/3/workflow_steps/97b7fa97-474d-544b-a475-c0b814cbc356",
+              "sourceStep": "/api/3/workflow_steps/54945aef-c628-5e50-8ee3-6f4098b693cd",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "555d0e82-8ae8-5277-8982-d6e4511c5b15"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Bulk -> End",
+              "targetStep": "/api/3/workflow_steps/49769ff0-20ba-5866-8d08-deb491003906",
+              "sourceStep": "/api/3/workflow_steps/97b7fa97-474d-544b-a475-c0b814cbc356",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a49e8cc3-7969-57d4-9653-3fe4876e8b53"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Refused -> End",
+              "targetStep": "/api/3/workflow_steps/49769ff0-20ba-5866-8d08-deb491003906",
+              "sourceStep": "/api/3/workflow_steps/f903994a-afac-54aa-8a9a-1faa63927acd",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7803b236-2b22-5471-9bd8-a33e210f3be4"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Empty -> End",
+              "targetStep": "/api/3/workflow_steps/49769ff0-20ba-5866-8d08-deb491003906",
+              "sourceStep": "/api/3/workflow_steps/84b2aab1-f189-57b3-9675-9749658ac44b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "3a411a42-48ca-553a-9fbf-820ca846e9f2"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Too Many -> End",
+              "targetStep": "/api/3/workflow_steps/49769ff0-20ba-5866-8d08-deb491003906",
+              "sourceStep": "/api/3/workflow_steps/008ba96b-8ef6-503b-b8e6-9aa1205756c2",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "16c05a35-1c02-582a-ac55-8a3b9bf9985b"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "9f4868e7-530f-5e9b-8a21-c64e793f32b7",
+          "owners": [],
+          "isPrivate": false
+        }
+      ]
+    }
+  ]
+}
