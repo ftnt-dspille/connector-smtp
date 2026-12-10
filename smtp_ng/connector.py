@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Fortinet Inc. — MIT License
+# Copyright (C) 2025 Fortinet Inc. - MIT License
 """FortiSOAR Connector adapter. Thin: maps operation names to functions in
 operations.py and delegates. All real logic lives in the pydantic-typed,
 Django-free modules."""

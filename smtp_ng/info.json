@@ -1,13 +1,13 @@
 {
   "name": "smtp_ng",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "label": "SMTP (Next-Gen)",
   "description": "Send email via SMTP (stdlib smtplib, pydantic-validated, returns a structured result).",
   "publisher": "Community",
   "cs_approved": false,
   "cs_compatible": true,
   "category": "utilities",
-  "help_online": "",
+  "help_online": "https://github.com/ftnt-dspille/connector-smtp#readme",
   "icon_small_name": "smtp_small.png",
   "icon_large_name": "smtp_large.png",
   "configuration": {
@@ -334,25 +334,33 @@
         "from": "",
         "subject": "",
         "recipients": {
-          "to": [],
-          "cc": [],
-          "bcc": []
+          "to": [
+            ""
+          ],
+          "cc": [
+            ""
+          ],
+          "bcc": [
+            ""
+          ]
         },
-        "attachments": [],
+        "attachments": [
+          ""
+        ],
         "accepted_count": 0
       },
       "enabled": true
     },
     {
-      "description": "Send Email",
+      "description": "Send an email over SMTP using the legacy parameter names. Use Send Email (Advanced) for new playbooks.",
       "operation": "send_email",
       "annotation": "send_email",
       "title": "Send Email",
       "parameters": [
         {
           "title": "To Recipients",
-          "description": "Email IDs of the members to whom you want to send the email message from the Exchange account. You must add the email IDs in the CSV or list format. For example, abc@xyz.com, def@lmn.comImportant: You must specify email ID(s) in at least one of the following fields: TO Recipients, CC Recipients, or BCC Recipients.",
-          "tooltip": "Email IDs of the members to whom you want to send the email message from the Exchange account. You must add the email IDs in the CSV or list format. For example, abc@xyz.com, def@lmn.comImportant: You must specify email ID(s) in at least one of the following fields: TO Recipients, CC Recipients, or BCC Recipients.",
+          "description": "Email addresses for the To line, comma or semicolon separated. At least one of To, CC or BCC is required.",
+          "tooltip": "Email addresses for the To line, comma or semicolon separated. At least one of To, CC or BCC is required.",
           "required": false,
           "editable": true,
           "visible": true,
@@ -361,8 +369,8 @@
         },
         {
           "title": "Cc Recipients",
-          "tooltip": "Email IDs of the members to be added to the CC list of the email message that you want to send from the Exchange account. You must add the email IDs in the CSV or list format.",
-          "description": "Email IDs of the members to be added to the CC list of the email message that you want to send from the Exchange account. You must add the email IDs in the CSV or list format.",
+          "tooltip": "Email addresses for the CC line, comma or semicolon separated.",
+          "description": "Email addresses for the CC line, comma or semicolon separated.",
           "required": false,
           "editable": true,
           "visible": true,
@@ -371,8 +379,8 @@
         },
         {
           "title": "Bcc Recipients",
-          "tooltip": "Email IDs of the members to be added to the BCC list of the email message that you want to send from the Exchange account. You must add the email IDs in the CSV or list format.",
-          "description": "Email IDs of the members to be added to the BCC list of the email message that you want to send from the Exchange account. You must add the email IDs in the CSV or list format.",
+          "tooltip": "Email addresses for the BCC line, comma or semicolon separated. Recipients are not shown to the others.",
+          "description": "Email addresses for the BCC line, comma or semicolon separated. Recipients are not shown to the others.",
           "required": false,
           "editable": true,
           "visible": true,
@@ -381,8 +389,8 @@
         },
         {
           "title": "Body",
-          "tooltip": "(Optional) Message or content of the email that you want to send from the Exchange account.",
-          "description": "(Optional) Message or content of the email that you want to send from the Exchange account.",
+          "tooltip": "Body of the email, sent as HTML. Optional.",
+          "description": "Body of the email, sent as HTML. Optional.",
           "required": false,
           "editable": true,
           "visible": true,
@@ -419,7 +427,8 @@
           "type": "text",
           "visible": false,
           "editable": true,
-          "required": false
+          "required": false,
+          "tooltip": "Alternative to To Recipients: email addresses, comma separated. If both are set, this value is used."
         },
         {
           "title": "CC",
@@ -428,7 +437,8 @@
           "type": "text",
           "visible": false,
           "editable": true,
-          "required": false
+          "required": false,
+          "tooltip": "Alternative to CC Recipients: email addresses, comma separated. If both are set, this value is used."
         },
         {
           "title": "BCC",
@@ -437,7 +447,8 @@
           "type": "text",
           "visible": false,
           "editable": true,
-          "required": false
+          "required": false,
+          "tooltip": "Alternative to BCC Recipients: email addresses, comma separated. If both are set, this value is used."
         },
         {
           "title": "From",
@@ -446,7 +457,8 @@
           "type": "text",
           "visible": false,
           "editable": true,
-          "required": false
+          "required": false,
+          "tooltip": "Sender address. When empty, the Default From value in the connector configuration is used."
         },
         {
           "title": "Content",
@@ -455,7 +467,8 @@
           "type": "text",
           "visible": false,
           "editable": true,
-          "required": false
+          "required": false,
+          "tooltip": "Alternative to Body, used when Body is empty. Sent as HTML."
         },
         {
           "title": "Content Type",
@@ -464,7 +477,8 @@
           "type": "text",
           "visible": false,
           "editable": true,
-          "required": false
+          "required": false,
+          "tooltip": "Accepted for compatibility but not used: the body is sent as HTML. Send Email (Advanced) offers plain text."
         },
         {
           "title": "Attachment File Path",
@@ -493,11 +507,19 @@
         "from": "",
         "subject": "",
         "recipients": {
-          "to": [],
-          "cc": [],
-          "bcc": []
+          "to": [
+            ""
+          ],
+          "cc": [
+            ""
+          ],
+          "bcc": [
+            ""
+          ]
         },
-        "attachments": [],
+        "attachments": [
+          ""
+        ],
         "accepted_count": 0
       },
       "enabled": true,
@@ -546,7 +568,9 @@
           "type": "text",
           "visible": true,
           "editable": true,
-          "required": false
+          "required": false,
+          "tooltip": "Sender address. When empty, the Default From value in the connector configuration is used.",
+          "description": "Sender address. When empty, the Default From value in the connector configuration is used."
         },
         {
           "title": "Subject",
@@ -555,7 +579,9 @@
           "type": "text",
           "visible": true,
           "editable": true,
-          "required": false
+          "required": false,
+          "tooltip": "Subject line of the email.",
+          "description": "Subject line of the email."
         },
         {
           "title": "Content",
@@ -565,7 +591,9 @@
           "renderer_type": "html",
           "visible": true,
           "editable": true,
-          "required": true
+          "required": true,
+          "tooltip": "Body of the email, sent as HTML.",
+          "description": "Body of the email, sent as HTML."
         },
         {
           "title": "Attachment File Path",
@@ -605,11 +633,19 @@
         "from": "",
         "subject": "",
         "recipients": {
-          "to": [],
-          "cc": [],
-          "bcc": []
+          "to": [
+            ""
+          ],
+          "cc": [
+            ""
+          ],
+          "bcc": [
+            ""
+          ]
         },
-        "attachments": [],
+        "attachments": [
+          ""
+        ],
         "accepted_count": 0
       },
       "enabled": true,
@@ -621,7 +657,9 @@
       "description": "Get available Users",
       "category": "investigation",
       "annotation": "get_users",
-      "output_schema": {},
+      "output_schema": [
+        ""
+      ],
       "enabled": true,
       "visible": false,
       "products": [
@@ -642,7 +680,9 @@
       "description": "Get available teams",
       "category": "investigation",
       "annotation": "get_teams",
-      "output_schema": {},
+      "output_schema": [
+        ""
+      ],
       "enabled": true,
       "visible": false,
       "products": [
@@ -663,7 +703,9 @@
       "description": "Get available email templates",
       "category": "investigation",
       "annotation": "get_email_templates",
-      "output_schema": {},
+      "output_schema": [
+        ""
+      ],
       "enabled": true,
       "visible": false,
       "products": [

@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Fortinet Inc. — MIT License
+# Copyright (C) 2025 Fortinet Inc. - MIT License
 """Thin lazy wrappers around the FortiSOAR runtime calls that only exist on the
 appliance. Imported lazily so the send path works off-box (local tests) with
 zero FortiSOAR dependencies; only the platform-coupled actions (User/Team

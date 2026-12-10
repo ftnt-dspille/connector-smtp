@@ -21,6 +21,7 @@ Usage:
 --config is the default configuration that must already exist and point at a reachable SMTP server
 (the connector's own health check must pass against it).
 """
+
 import argparse
 import sys
 import time
@@ -76,8 +77,10 @@ def run_ok_or_expected_error(r, steps, expected_error_steps):
         return
     expected = {expected_error_steps} if isinstance(expected_error_steps, str) else set(expected_error_steps)
     failed = [k for k, v in steps.items() if "error" in str(v.get("status", "")).lower()]
-    check(r.status == "finished with error" and failed and set(failed) <= expected,
-          f"run {r.pk} ended {r.status}; failed steps {failed}")
+    check(
+        r.status == "finished with error" and failed and set(failed) <= expected,
+        f"run {r.pk} ended {r.status}; failed steps {failed}",
+    )
 
 
 class Ctx:
@@ -106,9 +109,19 @@ class Ctx:
         """Make a throwaway configuration pointing at a closed port the default, for failure-path cases."""
         fsr = self.fsr
         throw = fsr.connectors.create_configuration(
-            CONNECTOR, {"host": "localhost", "port": CLOSED_PORT, "default_from": "noreply@example.com",
-                        "timeout": 5, "useTLS": False, "useSSL": False},
-            name=THROWAWAY_CONFIG, default=False, exist_ok=True)
+            CONNECTOR,
+            {
+                "host": "localhost",
+                "port": CLOSED_PORT,
+                "default_from": "noreply@example.com",
+                "timeout": 5,
+                "useTLS": False,
+                "useSSL": False,
+            },
+            name=THROWAWAY_CONFIG,
+            default=False,
+            exist_ok=True,
+        )
         try:
             fsr.connectors.set_default_configuration(CONNECTOR, name=THROWAWAY_CONFIG)
             yield
@@ -121,6 +134,7 @@ class Ctx:
 # Notify
 # ---------------------------------------------------------------------------------------
 
+
 def c_notify_ok(c):
     r, s = c.run(NOTIFY, to=OK_TO, cc=OK_CC, subject="SOAR e2e notify", body="<p>e2e notify</p>")
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
@@ -128,10 +142,14 @@ def c_notify_ok(c):
     d = sent_data(s, "Send Notification")
     check(d is not None, f"no sent result from the connector: {(s.get('Send Notification') or {})}")
     check(d["accepted_count"] == 2 and d["message_id"], f"accepted_count/message_id wrong: {d}")
-    check(d["recipients"]["to"] == [OK_TO] and d["recipients"]["cc"] == [OK_CC],
-          f"recipients: {d['recipients']}")
-    check("Server accepted 2 recipient(s)" in t and "Verification: the SMTP server accepted" in t,
-          f"summary: {t[:300]}")
+    check(
+        d["recipients"]["to"] == [OK_TO] and d["recipients"]["cc"] == [OK_CC],
+        f"recipients: {d['recipients']}",
+    )
+    check(
+        "Server accepted 2 recipient(s)" in t and "Verification: the SMTP server accepted" in t,
+        f"summary: {t[:300]}",
+    )
     return "sent to 2 test addresses; server accepted 2, message ID returned"
 
 
@@ -156,6 +174,7 @@ def c_notify_unreachable(c):
 # Preflight
 # ---------------------------------------------------------------------------------------
 
+
 def c_preflight_ok(c):
     r, s = c.run(PREFLIGHT, to=OK_TO, subject="SOAR e2e preflight", body="<p>e2e preflight</p>")
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
@@ -170,8 +189,10 @@ def c_preflight_blocks(c):
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
     check(status_of(s, "Send Notification") in ("skipped", "absent"), "send ran although preflight failed")
     t = text_of(s)
-    check("invalid address(es): not-an-address" in t and "empty subject" in t and "empty body" in t,
-          f"preflight problems not listed: {t[:300]}")
+    check(
+        "invalid address(es): not-an-address" in t and "empty subject" in t and "empty body" in t,
+        f"preflight problems not listed: {t[:300]}",
+    )
     return "preflight blocked the send and listed 3 problems"
 
 
@@ -187,9 +208,15 @@ def c_preflight_unreachable(c):
 # Bulk
 # ---------------------------------------------------------------------------------------
 
+
 def c_bulk_ok(c):
-    r, s = c.run(BULK, recipients=f"{OK_A}, {OK_B}", domain="example.com",
-                 subject="SOAR e2e bulk", body="<p>e2e bulk</p>")
+    r, s = c.run(
+        BULK,
+        recipients=f"{OK_A}, {OK_B}",
+        domain="example.com",
+        subject="SOAR e2e bulk",
+        body="<p>e2e bulk</p>",
+    )
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
     for step, addr in [("Send Recipient 1", OK_A), ("Send Recipient 2", OK_B)]:
         d = sent_data(s, step)
@@ -201,11 +228,18 @@ def c_bulk_ok(c):
 
 
 def c_bulk_outside_domain(c):
-    r, s = c.run(BULK, recipients=f"{OK_A}, {OUTSIDE_DOMAIN}", domain="example.com",
-                 subject="SOAR e2e refuse", body="<p>x</p>")
+    r, s = c.run(
+        BULK,
+        recipients=f"{OK_A}, {OUTSIDE_DOMAIN}",
+        domain="example.com",
+        subject="SOAR e2e refuse",
+        body="<p>x</p>",
+    )
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
-    check(status_of(s, "Send Recipient 1") in ("skipped", "absent"),
-          "a send ran although a recipient was outside the domain")
+    check(
+        status_of(s, "Send Recipient 1") in ("skipped", "absent"),
+        "a send ran although a recipient was outside the domain",
+    )
     check(OUTSIDE_DOMAIN in text_of(s) and "Nothing sent" in text_of(s), f"summary: {text_of(s)[:300]}")
     return "outside-domain address refused the whole batch; nothing sent"
 
@@ -221,8 +255,13 @@ def c_bulk_too_many(c):
 
 def c_bulk_unreachable(c):
     with c.unreachable_default():
-        r, s = c.run(BULK, recipients=f"{OK_A}, {OK_B}", domain="example.com",
-                     subject="SOAR e2e bulk unreachable", body="<p>x</p>")
+        r, s = c.run(
+            BULK,
+            recipients=f"{OK_A}, {OK_B}",
+            domain="example.com",
+            subject="SOAR e2e bulk unreachable",
+            body="<p>x</p>",
+        )
     run_ok_or_expected_error(r, s, {"Send Recipient 1", "Send Recipient 2"})
     t = text_of(s)
     check("0 sent, 2 failed, of 2 recipient(s)" in t, f"summary: {t[:300]}")
@@ -256,8 +295,10 @@ def main():
     cols = fsr.get("/api/3/workflow_collections", params={"name$like": f"{COLLECTION_PREFIX}%", "$limit": 10})
     newest = sorted(cols["hydra:member"], key=lambda x: x["name"])
     check(newest, "sample collection not installed")
-    wfs = fsr.get("/api/3/workflows", params={"collection": newest[-1]["@id"], "$limit": 100,
-                                              "$export": "false", "$fields": "name,uuid"})
+    wfs = fsr.get(
+        "/api/3/workflows",
+        params={"collection": newest[-1]["@id"], "$limit": 100, "$export": "false", "$fields": "name,uuid"},
+    )
     c.uuids = {w["name"]: w["uuid"] for w in wfs["hydra:member"]}
     configs = fsr.connectors.list_configurations(connector=CONNECTOR, active=None)
     defaults = [x.name for x in configs if x.default]

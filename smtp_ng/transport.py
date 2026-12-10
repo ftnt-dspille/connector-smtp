@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Fortinet Inc. — MIT License
+# Copyright (C) 2025 Fortinet Inc. - MIT License
 """Django-free SMTP transport built on Python's stdlib `smtplib` + `email`.
 
 `build_message()` turns normalized params + body parts into an EmailMessage

@@ -1,4 +1,4 @@
-"""Tests against a real in-process SMTP server (aiosmtpd) — exercises the full
+"""Tests against a real in-process SMTP server (aiosmtpd) - exercises the full
 stdlib transport, message building, and structured result. The smtp_server /
 smtp_config fixtures live in conftest.py."""
 

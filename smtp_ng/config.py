@@ -1,4 +1,4 @@
-# Copyright (C) 2025 Fortinet Inc. — MIT License
+# Copyright (C) 2025 Fortinet Inc. - MIT License
 """Pydantic model for the connector's configuration (the `config` dict FortiSOAR
 passes to every operation). Accepts both the FortiSOAR field names (useTLS,
 useSSL) and snake_case, coerces the string port to int, and validates that TLS

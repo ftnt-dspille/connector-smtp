@@ -1,6 +1,6 @@
-# Copyright (C) 2025 Fortinet Inc. — MIT License
+# Copyright (C) 2025 Fortinet Inc. - MIT License
 """Operation implementations. Each send op returns a SendResult.as_output()
-dict — the structured return value the legacy connector lacked."""
+dict - the structured return value the legacy connector lacked."""
 
 from __future__ import annotations
 

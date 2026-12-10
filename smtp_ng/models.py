@@ -1,11 +1,11 @@
-# Copyright (C) 2025 Fortinet Inc. — MIT License
+# Copyright (C) 2025 Fortinet Inc. - MIT License
 """Pydantic models for operation params and results.
 
 The public surface FortiSOAR calls is a flat `params` dict, so `SendEmailParams`
 normalizes the various recipient/body/attachment shapes (comma- or
 semicolon-separated strings, lists, single IRIs) into clean typed fields.
 
-`SendResult` is the structured value every send operation now returns — this is
+`SendResult` is the structured value every send operation now returns - this is
 the headline improvement over the legacy connector, which returned None."""
 
 from __future__ import annotations
@@ -95,7 +95,7 @@ class SendEmailParams(BaseModel):
 
 # --------------------------------------------------------------------------- #
 # Inbound FortiSOAR API shapes (only the fields the connector reads). Validated
-# against real responses captured from fsr130 in tests/fixtures/. Kept slim and
+# against real responses captured from a live FortiSOAR appliance in tests/fixtures/. Kept slim and
 # local so the connector stays free of a pyfsr runtime dependency.
 # --------------------------------------------------------------------------- #
 class PersonRef(BaseModel):
@@ -116,7 +116,7 @@ class PersonRef(BaseModel):
 
 class TeamRef(BaseModel):
     """A `/api/3/teams` record. With `$relationships=true`, `actors` come back as
-    expanded people dicts; without it they're IRI strings — both are handled."""
+    expanded people dicts; without it they're IRI strings - both are handled."""
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 

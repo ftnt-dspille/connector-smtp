@@ -1,6 +1,6 @@
 """Shared fixtures: an in-process SMTP server (aiosmtpd) and a replay router
 that serves real FortiSOAR API responses captured from a live appliance
-(fsr130) into tests/fixtures/*.json."""
+(a live FortiSOAR appliance) into tests/fixtures/*.json."""
 
 import json
 import socket

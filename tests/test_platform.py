@@ -1,5 +1,5 @@
 """Platform-coupled paths, tested against REAL FortiSOAR API responses captured
-from fsr130 (tests/fixtures/*.json) and replayed via the fsr_api fixture.
+from a live FortiSOAR appliance (tests/fixtures/*.json) and replayed via the fsr_api fixture.
 
 Covers the logic that can't run off-box without an appliance: get_users/
 get_teams/get_email_templates, Team & people-IRI recipient resolution, and
