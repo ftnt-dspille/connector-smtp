@@ -11,7 +11,7 @@
 # addresses in the example.com domain. No playbook here probes the SMTP server: the connector
 # exposes no probe operation, and the code sandbox cannot open sockets.
 
-collection: Sample - SMTP (Next-Gen) - 1.0.3
+collection: Sample - SMTP (Next-Gen) - 1.0.5
 description: >-
   Use-case playbooks for the SMTP (Next-Gen) connector. They send a notification and confirm the
   server accepted it, validate a message before it is sent, and send one notice to a list of
