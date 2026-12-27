@@ -5,21 +5,26 @@ Runs the playbooks on a live FortiSOAR whose default "smtp_ng" configuration poi
 the box can reach, then checks each run's summary and the structured send results the connector
 returned. Recipients are test addresses in the example.com domain only.
 
-Failure paths: the playbooks send through the connector's default configuration. To prove the
-send-failure branch, the harness creates a throwaway configuration that points at a closed port,
-makes it the default for those cases only, and restores the lab configuration and deletes the
-throwaway in a finally block. No other configuration is touched.
+Failure paths: the playbooks bind to the connector's default configuration (FortiSOAR pins the
+box's default configuration into a playbook's connector steps when the playbook is saved, so the
+steps need no config argument). To prove the send-failure branch, the harness temporarily points
+that configuration at a closed port for those cases only and restores its original values in a
+finally block. No other configuration is created or touched.
 
 A case passes when the run ended in the state the playbook is designed for. A run that ends
 "finished with error" is expected when a send failed and the playbook carried on (ignore_errors);
 the failing step is named in the check.
 
 Usage:
-    python tests/live/use_cases_e2e.py --fsr-alias <pyfsr registry alias> \
+    python tests/live/test_use_cases_e2e.py --fsr-alias <pyfsr registry alias> \
         [--config "Lab SMTP (Next-Gen)"] [--only "Notify: Send Email and Verify Result,..."]
 
 --config is the default configuration that must already exist and point at a reachable SMTP server
 (the connector's own health check must pass against it).
+
+The file is named test_ so the e2e test signal finds it (scripts/populate_test_signals.py
+hints on test_* under tests/). It stays a script, not a pytest case: it needs a live box,
+so it skips itself under pytest and only runs when invoked directly.
 """
 
 import argparse
@@ -29,12 +34,17 @@ import warnings
 from contextlib import contextmanager
 
 warnings.filterwarnings("ignore")
+
+if __name__ != "__main__":  # collected by pytest offline -> skip, never import pyfsr
+    import pytest
+
+    pytest.skip("live harness: run directly against a FortiSOAR box", allow_module_level=True)
+
 from pyfsr.instances import InstanceRegistry  # noqa: E402
 
 COLLECTION_PREFIX = "Sample - SMTP (Next-Gen)"
 CONNECTOR = "smtp_ng"
-THROWAWAY_CONFIG = "SOAR e2e unreachable SMTP"
-CLOSED_PORT = "1"
+CLOSED_PORT = 1
 OK_TO = "soar-e2e-notify@example.com"
 OK_CC = "soar-e2e-cc@example.com"
 OK_A = "soar-e2e-a@example.com"
@@ -106,28 +116,24 @@ class Ctx:
 
     @contextmanager
     def unreachable_default(self):
-        """Make a throwaway configuration pointing at a closed port the default, for failure-path cases."""
+        """Point the default configuration at a closed port, for failure-path cases.
+
+        The playbooks' connector steps bind to the default configuration (pinned at save
+        time by FortiSOAR), so switching which configuration is the default has no effect
+        once one exists. Rewriting the configuration's own values exercises the same
+        failure branch: the send hits a closed port and the playbook reports the refusal.
+        """
         fsr = self.fsr
-        throw = fsr.connectors.create_configuration(
-            CONNECTOR,
-            {
-                "host": "localhost",
-                "port": CLOSED_PORT,
-                "default_from": "noreply@example.com",
-                "timeout": 5,
-                "useTLS": False,
-                "useSSL": False,
-            },
-            name=THROWAWAY_CONFIG,
-            default=False,
-            exist_ok=True,
-        )
+        cfg = next(c for c in fsr.connectors.list_configurations(connector=CONNECTOR, name=self.default_name))
+        original = dict(cfg.config)
+        broken = dict(original, port=CLOSED_PORT)
         try:
-            fsr.connectors.set_default_configuration(CONNECTOR, name=THROWAWAY_CONFIG)
+            fsr.connectors.update_configuration(CONNECTOR, cfg.config_id, broken, name=cfg.name, default=True)
             yield
         finally:
-            fsr.connectors.set_default_configuration(CONNECTOR, name=self.default_name)
-            fsr.connectors.delete_configuration(throw.config_id)
+            fsr.connectors.update_configuration(
+                CONNECTOR, cfg.config_id, original, name=cfg.name, default=True
+            )
 
 
 # ---------------------------------------------------------------------------------------
